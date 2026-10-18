@@ -94,6 +94,33 @@ export async function deleteTrack(accessToken, trackId) {
   }
 }
 
+async function recoverTrackAfterUidConflict(accessToken, expectedTitle, uploadStartedAt) {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    try {
+      const res = await fetchWithRetry(`${SC_BASE}/me/tracks?limit=15`, {
+        headers: scHeaders(accessToken),
+      });
+      const tracks = await res.json();
+      if (!Array.isArray(tracks)) continue;
+
+      const match = tracks.find(t => {
+        if (t?.title?.trim() !== expectedTitle) return false;
+        const createdMs = t.created_at ? new Date(t.created_at).getTime() : 0;
+        return !createdMs || createdMs >= uploadStartedAt;
+      });
+
+      if (match) {
+        console.warn(`  [WAARSCHUWING] SoundCloud gaf HTTP 400 ("uid has already been taken"), maar track "${expectedTitle}" is wel aangemaakt (ID: ${match.id}).`);
+        return match;
+      }
+    } catch {
+      // Negeer fout en probeer opnieuw bij volgende poging
+    }
+  }
+  return null;
+}
+
 export async function uploadTrack(accessToken, { trackTitle, artistName, driveStream, filename, fileSize }) {
   if (!fileSize || isNaN(fileSize)) {
     throw new Error(`Kan track niet uploaden: ongeldige bestandsgrootte (${fileSize}) voor ${filename}`);
@@ -104,9 +131,11 @@ export async function uploadTrack(accessToken, { trackTitle, artistName, driveSt
   const boundary = '----SoundCloudBoundary' + Date.now().toString(16);
   const CRLF = '\r\n';
   const safeFilename = 'upload' + ext;
+  const trimmedTitle = trackTitle.trim();
+  const uploadStartedAt = Date.now() - 15000;
 
   const fields = {
-    'track[title]': trackTitle.trim(),
+    'track[title]': trimmedTitle,
     'track[sharing]': 'private',
   };
   let header = '';
@@ -137,10 +166,17 @@ export async function uploadTrack(accessToken, { trackTitle, artistName, driveSt
     }, (res) => {
       let body = '';
       res.on('data', chunk => { body += chunk; });
-      res.on('end', () => {
+      res.on('end', async () => {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           try { resolve(JSON.parse(body)); }
           catch { reject(new Error(`Upload failed - SoundCloud returned non-JSON: ${body.slice(0, 500)}`)); }
+        } else if (res.statusCode === 400 && body.includes('uid has already been taken')) {
+          const recovered = await recoverTrackAfterUidConflict(accessToken, trimmedTitle, uploadStartedAt);
+          if (recovered) {
+            resolve(recovered);
+          } else {
+            reject(new Error(`HTTP ${res.statusCode} - ${body}`));
+          }
         } else {
           reject(new Error(`HTTP ${res.statusCode} - ${body}`));
         }
@@ -154,3 +190,4 @@ export async function uploadTrack(accessToken, { trackTitle, artistName, driveSt
     driveStream.on('error', (err) => { req.destroy(err); reject(err); });
   });
 }
+

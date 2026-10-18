@@ -147,6 +147,13 @@ export async function syncTrack({
     }
 
     if (needsUpdate) {
+      if (bestMatch && storedVersion !== null && bestMatch.version > storedVersion && String(bestMatch.id) !== String(storedTrackId)) {
+        const recoveredTitle = `${baseTitle} (v${bestMatch.version})`;
+        log(`  [RECOVERY] Lokale status bijgewerkt naar bestaande SoundCloud versie voor ${recoveredTitle} (ID: ${bestMatch.id}).`);
+        await markSynced(state, file.id, bestMatch.id, file.modifiedTime, bestMatch.version, file.name, ext, baseTitle);
+        return;
+      }
+
       const prevVersion = Math.max(storedVersion ?? 0, bestMatch?.version ?? 0, 1);
       if (info.explicitVersion !== null) {
         version = info.explicitVersion;
@@ -191,6 +198,14 @@ export async function syncTrack({
 
   // Bestand niet in state onder huidig file.id: controleer of het een vervangend bestand is
   if (isReplacementFile) {
+    if (bestMatch && priorEntry?.version && bestMatch.version > priorEntry.version && String(bestMatch.id) !== String(priorEntry.scTrackId)) {
+      const recoveredTitle = `${baseTitle} (v${bestMatch.version})`;
+      log(`  [RECOVERY] Lokale status bijgewerkt naar bestaande SoundCloud versie voor ${recoveredTitle} (ID: ${bestMatch.id}).`);
+      await removeStateEntry(state, priorDriveId);
+      await markSynced(state, file.id, bestMatch.id, file.modifiedTime, bestMatch.version, file.name, ext, baseTitle);
+      return;
+    }
+
     const oldExt = priorEntry?.ext || 'onbekend';
     const prevVersion = Math.max(priorEntry?.version ?? 0, bestMatch?.version ?? 0, 1);
     if (info.explicitVersion !== null) {
