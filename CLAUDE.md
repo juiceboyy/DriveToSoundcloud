@@ -35,10 +35,11 @@ All configuration is loaded via environment variables (using `dotenv` in develop
 - `SOUNDCLOUD_REDIRECT_URI` — SoundCloud OAuth redirect URI (default: `http://localhost:3000/auth/soundcloud/callback`)
 
 ### Optional Configuration
-- `PORT` — Web server port (default: `3000`)
-- `DATA_DIR` — Custom directory path where `.tokens.json` and `.sync-state.json` are stored (default: project root)
-- `PUSHOVER_USER_KEY` — Pushover user key for mobile push notifications
-- `PUSHOVER_APP_TOKEN` — Pushover application token for mobile push notifications
+- `PORT` - Web server port (default: `3000`)
+- `DATA_DIR` - Custom directory path where `.tokens.json`, `.sync-state.json`, and `.scheduler-state.json` are stored (default: project root)
+- `AUTO_SYNC_ENABLED` - Set to `false` to disable automatic 15-minute sync on initial startup when `.scheduler-state.json` does not exist yet (default: `true`)
+- `PUSHOVER_USER_KEY` - Pushover user key for mobile push notifications
+- `PUSHOVER_APP_TOKEN` - Pushover application token for mobile push notifications
 
 ## Architecture
 
@@ -62,7 +63,7 @@ All configuration is loaded via environment variables (using `dotenv` in develop
 
 **Idempotency & versioning:** `src/utils/syncState.js` maps Google Drive file IDs → `{ scTrackId, modifiedTime }` in `.sync-state.json` (stored in `DATA_DIR` if specified). Files already in the map are skipped unless their `modifiedTime` has advanced — in that case the old SoundCloud track is deleted and re-uploaded. Legacy state entries (plain string values) are treated as synced with no known modification date.
 
-**Scheduler:** `src/utils/scheduler.js` — wraps `node-cron` to run sync every 15 minutes. Toggled via `POST /api/cron/toggle`; status via `GET /api/cron/status`. Background runs discard log output and silently skip if a manual sync is already in progress.
+**Scheduler:** `src/utils/scheduler.js` - wraps `node-cron` to run sync every 15 minutes. Enabled by default on startup (unless `AUTO_SYNC_ENABLED=false` or toggled off), and persists its enabled/disabled state in `.scheduler-state.json` (stored in `DATA_DIR` if specified). Toggled via `POST /api/cron/toggle`; status via `GET /api/cron/status`. Background runs log with `[CRON]` prefix, send deduplicated Pushover alerts on failure, and skip if a manual sync is already in progress.
 
 **Utilities:**
 - `src/utils/tokenStore.js` — reads/writes `.tokens.json` (stored in `DATA_DIR` if specified) keyed by service name (`google`, `soundcloud`).

@@ -164,8 +164,9 @@ export async function syncTrack({
       }
 
       const trackTitle = `${baseTitle} (v${version})`;
-      const reasonDetail = (storedVersion !== null && version !== storedVersion)
-        ? `${updateReason} (v${storedVersion} → v${version})`
+      const versionPair = `v${storedVersion} → v${version}`;
+      const reasonDetail = (storedVersion !== null && version !== storedVersion && !updateReason.includes(versionPair))
+        ? `${updateReason} (${versionPair})`
         : updateReason;
 
       log(`  [UPDATE] Update gedetecteerd voor ${baseTitle} (${reasonDetail}), nieuwe track wordt geüpload...`);

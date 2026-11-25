@@ -25,13 +25,27 @@ export async function findDriveFolder(drive, name) {
   return folder;
 }
 
+async function listAllDriveFiles(drive, params) {
+  const files = [];
+  let pageToken;
+  do {
+    const { data } = await drive.files.list({
+      ...params,
+      pageSize: 100,
+      ...(pageToken ? { pageToken } : {}),
+    });
+    if (data.files) files.push(...data.files);
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+  return files;
+}
+
 export async function listSubfolders(drive, parentId) {
-  const { data } = await drive.files.list({
+  return listAllDriveFiles(drive, {
     q: `'${parentId}' in parents and mimeType='application/vnd.google-apps.folder' and trashed=false`,
-    fields: 'files(id, name)',
+    fields: 'nextPageToken, files(id, name)',
     orderBy: 'name',
   });
-  return data.files;
 }
 
 export async function findBouncesFolder(drive, parentId) {
@@ -44,12 +58,12 @@ export async function findBouncesFolder(drive, parentId) {
 }
 
 export async function listAudioFiles(drive, folderId) {
-  const { data } = await drive.files.list({
+  const files = await listAllDriveFiles(drive, {
     q: `'${folderId}' in parents and trashed=false`,
-    fields: 'files(id, name, size, createdTime, modifiedTime, version)',
+    fields: 'nextPageToken, files(id, name, size, createdTime, modifiedTime, version)',
     orderBy: 'name',
   });
-  return data.files.filter(f => {
+  return files.filter(f => {
     if (!AUDIO_EXTENSIONS.has(getExtension(f.name))) return false;
     const year = (d) => new Date(d).getFullYear();
     // Skip files not touched in 2026 or later
