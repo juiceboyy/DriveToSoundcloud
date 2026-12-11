@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 import { getAuthenticatedClient } from '../auth/google.js';
 import { getAccessToken } from '../auth/soundcloud.js';
 import { fetchWithRetry } from '../utils/fetchWithRetry.js';
-import { loadState } from '../utils/syncState.js';
+import { loadState, isSynced } from '../utils/syncState.js';
 import {
   getExtension,
   findDriveFolder,
@@ -60,10 +60,20 @@ export async function sync(log = console.log) {
     const sourceFolderId = bouncesFolder ? bouncesFolder.id : subfolder.id;
     const sourceLabel = bouncesFolder ? `${artistName}/Bounces` : artistName;
 
-    const audioFiles = await listAudioFiles(drive, sourceFolderId);
+    const { audioFiles, skippedUncompressed } = await listAudioFiles(drive, sourceFolderId);
+
+    if (audioFiles.length === 0 && skippedUncompressed.length === 0) continue;
+    log(`[${sourceLabel}] - ${audioFiles.length} track(s)`);
+
+    for (const file of skippedUncompressed) {
+      const ext = getExtension(file.name);
+      if (isSynced(state, file.id)) {
+        activeDriveIds.add(file.id);
+      }
+      log(`  [SKIPPED] ${file.name} - uncompressed formaat (${ext}) overgeslagen`);
+    }
 
     if (audioFiles.length === 0) continue;
-    log(`[${sourceLabel}] - ${audioFiles.length} track(s)`);
 
     const fileInfos = [];
     for (const file of audioFiles) {

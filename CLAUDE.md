@@ -54,7 +54,7 @@ All configuration is loaded via environment variables (using `dotenv` in develop
 **Sync pipeline** (`src/services/syncService.js`):
 - Looks for a Google Drive folder named `producing` at the root of the authenticated user's Drive.
 - Each subfolder inside `producing` is treated as an **artist name** (except `Admin` which is skipped).
-- Audio files (`.wav`, `.mp3`, `.aiff`) inside subfolders are the tracks; the filename without extension becomes the **track title**.
+- Audio files (`.mp3`, `.m4a`, `.aac`, `.flac`) inside subfolders are the tracks; the filename without extension becomes the **track title**. Uncompressed audio files (`.wav`, `.aiff`, `.aif`) are skipped during sync (already-synced tracks remain untouched on SoundCloud as long as the file exists in Drive).
 - Track title sent to SoundCloud is formatted as `"${artistName} - ${rawTitle}"`.
 - Uploaded tracks are added to a SoundCloud playlist named `CarPlay Mixes` (created if missing) at the top (position 1). When replacing an existing track, its position in any other user playlist is preserved in-place, and in `CarPlay Mixes` it moves to the top. Handled via `src/services/playlistService.js`.
 - **Crawl rules:** The `Admin` subfolder is always skipped. Within each artist folder, if a `Bounces` subfolder exists, audio files are sourced from there; otherwise from the artist folder directly.

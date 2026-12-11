@@ -1,6 +1,6 @@
 import https from 'https';
 import { fetchWithRetry } from '../utils/fetchWithRetry.js';
-import { getExtension, MIME_TYPES } from './driveService.js';
+import { getExtension, MIME_TYPES, UNCOMPRESSED_EXTENSIONS } from './driveService.js';
 
 export const SC_BASE = 'https://api.soundcloud.com';
 
@@ -127,6 +127,9 @@ export async function uploadTrack(accessToken, { trackTitle, artistName, driveSt
   }
 
   const ext = getExtension(filename);
+  if (UNCOMPRESSED_EXTENSIONS.has(ext)) {
+    throw new Error(`Uncompressed bestand (${ext}) wordt niet geüpload: ${filename}`);
+  }
   const contentType = MIME_TYPES[ext] ?? 'application/octet-stream';
   const boundary = '----SoundCloudBoundary' + Date.now().toString(16);
   const CRLF = '\r\n';

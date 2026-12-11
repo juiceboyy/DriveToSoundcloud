@@ -1,13 +1,13 @@
 export const MIME_TYPES = {
-  '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
-  '.aiff': 'audio/aiff',
   '.m4a': 'audio/mp4',
   '.aac': 'audio/aac',
   '.flac': 'audio/flac',
 };
 
 export const AUDIO_EXTENSIONS = new Set(Object.keys(MIME_TYPES));
+
+export const UNCOMPRESSED_EXTENSIONS = new Set(['.wav', '.aiff', '.aif']);
 
 export function getExtension(filename) {
   const idx = filename.lastIndexOf('.');
@@ -63,12 +63,23 @@ export async function listAudioFiles(drive, folderId) {
     fields: 'nextPageToken, files(id, name, size, createdTime, modifiedTime, version)',
     orderBy: 'name',
   });
-  return files.filter(f => {
-    if (!AUDIO_EXTENSIONS.has(getExtension(f.name))) return false;
-    const year = (d) => new Date(d).getFullYear();
+  const year = (d) => new Date(d).getFullYear();
+  const audioFiles = [];
+  const skippedUncompressed = [];
+
+  for (const f of files) {
     // Skip files not touched in 2026 or later
-    return year(f.createdTime) >= 2026 || year(f.modifiedTime) >= 2026;
-  });
+    if (!(year(f.createdTime) >= 2026 || year(f.modifiedTime) >= 2026)) continue;
+
+    const ext = getExtension(f.name);
+    if (UNCOMPRESSED_EXTENSIONS.has(ext)) {
+      skippedUncompressed.push(f);
+    } else if (AUDIO_EXTENSIONS.has(ext)) {
+      audioFiles.push(f);
+    }
+  }
+
+  return { audioFiles, skippedUncompressed };
 }
 
 export async function getDriveStream(drive, fileId) {

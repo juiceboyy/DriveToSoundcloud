@@ -18,8 +18,6 @@ export function parseVersionAndCleanTitle(rawTitle) {
 import { getExtension } from '../services/driveService.js';
 
 export const FORMAT_PRIORITIES = {
-  '.wav': 30,
-  '.aiff': 30,
   '.flac': 30,
   '.m4a': 10,
   '.aac': 10,
@@ -28,8 +26,8 @@ export const FORMAT_PRIORITIES = {
 
 /**
  * Compares two file info objects for the same baseTitle to decide which one is the active file.
- * 1. If explicit versions differ in filename (e.g. "Song - v2.mp3" vs "Song - v1.wav"), higher explicit version wins.
- * 2. If explicit versions are equal (or both absent), format quality priority wins (lossless .wav/.aiff/.flac > lossy .mp3/.m4a/.aac).
+ * 1. If explicit versions differ in filename (e.g. "Song - v2.mp3" vs "Song - v1.flac"), higher explicit version wins.
+ * 2. If explicit versions are equal (or both absent), format quality priority wins (lossless .flac > lossy .mp3/.m4a/.aac).
  * 3. If format quality is the same, recency in Drive (latest of createdTime or modifiedTime) wins.
  * 4. Fallback: version number.
  */
@@ -48,7 +46,7 @@ export function compareDriveFiles(a, b) {
     }
   }
 
-  // Quality / Format priority (e.g. .wav > .mp3)
+  // Quality / Format priority (e.g. .flac > .mp3)
   const extA = getExtension(a.file.name);
   const extB = getExtension(b.file.name);
   const priorityA = FORMAT_PRIORITIES[extA] ?? 0;
@@ -77,7 +75,7 @@ export function compareDriveFiles(a, b) {
 
 /**
  * Deduplicates audio files for a folder by baseTitle, retaining the best/highest version per track.
- * Prioritizes explicit versions, lossless audio formats (.wav > .mp3), and recency.
+ * Prioritizes explicit versions, lossless audio formats (.flac > .mp3), and recency.
  * @param {Array} fileInfos - Array of { file, cleanTitle, baseTitle, explicitVersion, version }
  * @param {Function} log - Logger function
  * @returns {Array} Array of active fileInfos to process
@@ -101,7 +99,7 @@ export function deduplicateDriveFiles(fileInfos, log = console.log) {
       const chosen = infos[0];
 
       // If the chosen file has no explicit version, inherit the highest version among duplicates
-      // so replacing an mp3 (v8) with a newly uploaded wav does not downgrade the track version
+      // so replacing an mp3 (v8) with a newly uploaded flac does not downgrade the track version
       const maxVersionInGroup = Math.max(...infos.map(i => i.version));
       if (chosen.explicitVersion === null && maxVersionInGroup > chosen.version) {
         chosen.version = maxVersionInGroup;
