@@ -115,3 +115,26 @@ export function deduplicateDriveFiles(fileInfos, log = console.log) {
 
   return activeFiles;
 }
+
+/**
+ * Returns true if a candidate replacement file is older than or not newer than
+ * an already-synced track (used to prevent older compressed files from overwriting
+ * a newer already-synced uncompressed track that still exists in Drive).
+ */
+export function isOlderOrSameVersion({ file, explicitVersion, priorEntry, skippedPriorFile, prevVersion }) {
+  const priorModified = priorEntry?.modifiedTime || skippedPriorFile?.modifiedTime || null;
+  const priorTime = priorModified ? new Date(priorModified).getTime() : 0;
+  const fileTime = file.modifiedTime ? new Date(file.modifiedTime).getTime() : 0;
+
+  if (explicitVersion !== null) {
+    if (explicitVersion < prevVersion) return true;
+    if (explicitVersion > prevVersion) return false;
+    return !(priorTime > 0 && fileTime > priorTime);
+  }
+
+  if (priorTime > 0) {
+    return fileTime <= priorTime;
+  }
+
+  return Boolean(skippedPriorFile);
+}

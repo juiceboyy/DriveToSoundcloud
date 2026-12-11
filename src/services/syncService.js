@@ -65,11 +65,13 @@ export async function sync(log = console.log) {
     if (audioFiles.length === 0 && skippedUncompressed.length === 0) continue;
     log(`[${sourceLabel}] - ${audioFiles.length} track(s)`);
 
+    const skippedUncompressedById = new Map();
     for (const file of skippedUncompressed) {
       const ext = getExtension(file.name);
       if (isSynced(state, file.id)) {
         activeDriveIds.add(file.id);
       }
+      skippedUncompressedById.set(file.id, file);
       log(`  [SKIPPED] ${file.name} - uncompressed formaat (${ext}) overgeslagen`);
     }
 
@@ -111,6 +113,7 @@ export async function sync(log = console.log) {
         state,
         info,
         artistName,
+        skippedUncompressedById,
         log,
       });
     }

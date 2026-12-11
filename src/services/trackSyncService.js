@@ -20,6 +20,7 @@ import {
   sendNotification,
 } from './soundCloudService.js';
 import { updatePlaylistsOnTrackChange } from './playlistService.js';
+import { isOlderOrSameVersion } from '../utils/versionUtils.js';
 
 /**
  * Uploadt een nieuwe track, werkt alle playlists bij (bovenaan in CarPlay Mixes, in-place in overige playlists)
@@ -80,6 +81,7 @@ export async function syncTrack({
   state,
   info,
   artistName,
+  skippedUncompressedById = new Map(),
   log = console.log,
 }) {
   const { file, baseTitle } = info;
@@ -209,6 +211,23 @@ export async function syncTrack({
 
     const oldExt = priorEntry?.ext || 'onbekend';
     const prevVersion = Math.max(priorEntry?.version ?? 0, bestMatch?.version ?? 0, 1);
+    const skippedPriorFile = skippedUncompressedById.get(priorDriveId) ?? null;
+    if (
+      existsOnSoundCloud &&
+      skippedPriorFile &&
+      isOlderOrSameVersion({
+        file,
+        explicitVersion: info.explicitVersion,
+        priorEntry,
+        skippedPriorFile,
+        prevVersion,
+      })
+    ) {
+      const priorLabel = priorEntry?.filename || skippedPriorFile.name || oldExt;
+      log(`  [SKIPPED] ${baseTitle} (${file.name}) - niet nieuwer dan huidige gesyncte versie (${priorLabel}, v${prevVersion})`);
+      return;
+    }
+
     if (info.explicitVersion !== null) {
       version = info.explicitVersion;
     } else if (version <= prevVersion) {
@@ -247,6 +266,9 @@ export async function syncTrack({
     if (bestMatch.version === version) {
       log(`  [RECOVERY] Lokale status hersteld voor ${trackTitle}. Geen upload nodig.`);
       await markSynced(state, file.id, bestMatch.id, file.modifiedTime, version, file.name, ext, baseTitle);
+      return;
+    } else if (version < bestMatch.version) {
+      log(`  [SKIPPED] ${baseTitle} (${file.name}) - versie v${version} is lager dan bestaande SoundCloud versie v${bestMatch.version}`);
       return;
     } else {
       log(`  [RECOVERY-UPDATE] Versieverschil gedetecteerd voor ${baseTitle} (SoundCloud v${bestMatch.version} → Drive v${version}), nieuwe track wordt geüpload...`);
